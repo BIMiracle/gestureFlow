@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAstm7lD/glOM4nGOlpp/yO6G8SzvKN+7YqlnWEsfOEVj4rR5op4EHyxSvN/mcVBTcBKHbVdtzxsB/TqfOk6Afgo/0QigJLaAUbFoRmNZ6Dw15u1yIPuSExjSDnOj0Pm2HJWlIDoBA+DP5UbjhWb7PZY6rYhBOigkV2STRiU//Ao88dKPQH9KbXI7qSgOtqy+KgSrIdbKU/oSQdzg9exVop8u3jZR6bE9kufDGb5uUAbg4VXyz07VlJSseMCCc1i9tNFf4jxqjNRtgY1bP1NA5ddRj94p0r/saJCmkZkMtfHwaQAAyrweFvHogGkb0eEarOwtx5qVabb2C95Etj2lr9QIDAQAB",
   "name": "GestureFlow",
-  "version": "1.0",
+  "version": "1.1.0",
   "description": "一个支持鼠标手势操作的Chrome扩展",
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
@@ -14,7 +15,7 @@
     "identity"
   ],
   "oauth2": {
-    "client_id": "358923413697-mhj60u8drfifme1u3hnqv7iq2con7gfb.apps.googleusercontent.com",
+    "client_id": "161724925910-eea7cc8p6f41hbvo3db3e1v2bk1qpn8b.apps.googleusercontent.com",
     "scopes": [
       "https://www.googleapis.com/auth/gmail.readonly"
     ]
@@ -35,7 +36,7 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "js": ["settings.js", "content.js"],
       "css": ["content.css"],
       "all_frames": true
     }

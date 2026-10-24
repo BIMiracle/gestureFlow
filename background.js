@@ -1,7 +1,14 @@
 // 背景脚本 - 处理浏览器级别的操作
+importScripts('settings.js');
 
 // 监听来自内容脚本的消息
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'getGesturePageUrl') {
+    // 从浏览器获取顶层网址，使跨域 iframe 也遵守所在网站的禁用设置。
+    sendResponse({ url: sender.tab ? sender.tab.url : null });
+    return false;
+  }
+
   if (message.action === 'executeGesture') {
     const { gesture } = message;
     
@@ -67,22 +74,14 @@ function switchToAdjacentTab(currentTabId, offset) {
 
 // 初始化默认设置
 chrome.runtime.onInstalled.addListener(() => {
-  const defaultSettings = {
-    lineColor: '#0066FF',
-    lineWidth: 3,
-    gestures: {
-      'up': 'scrollTop',
-      'down': 'scrollBottom',
-      'down-right': 'closeTab',
-      'left': 'back',
-      'right': 'forward',
-      'up-down': 'refresh',
-      'down-up': 'newTab',
-      'left-right': 'rightTab',
-      'right-left': 'leftTab',
-      'down-left': 'reopenTab'
+  chrome.storage.sync.get('gestureSettings', (data) => {
+    if (chrome.runtime.lastError) {
+      console.error('读取手势设置失败:', chrome.runtime.lastError.message);
+      return;
     }
-  };
-  
-  chrome.storage.sync.set({ gestureSettings: defaultSettings });
+    // 更新或重新加载扩展时保留用户设置，仅在首次安装时写入默认值。
+    if (!data.gestureSettings) {
+      chrome.storage.sync.set({ gestureSettings: GestureFlowSettings.withDefaults() });
+    }
+  });
 });

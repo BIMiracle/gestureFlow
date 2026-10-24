@@ -45,6 +45,7 @@
     
     input[type="color"],
     input[type="number"],
+    textarea,
     select {
       padding: 8px;
       border: 1px solid #ddd;
@@ -52,6 +53,30 @@
       width: 100%;
       max-width: 300px;
       box-sizing: border-box;
+    }
+
+    textarea {
+      max-width: 100%;
+      min-height: 130px;
+      resize: vertical;
+      font: inherit;
+      line-height: 1.6;
+    }
+
+    .help-text {
+      color: #5f6368;
+      font-size: 14px;
+      line-height: 1.6;
+      margin: 8px 0;
+    }
+
+    .field-error {
+      color: #b3261e;
+      font-size: 14px;
+    }
+
+    textarea[aria-invalid="true"] {
+      border-color: #b3261e;
     }
     
     .gesture-grid {
@@ -87,6 +112,11 @@
     button:hover {
       background-color: #1557b0;
     }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
     
     .status {
       margin-top: 15px;
@@ -98,6 +128,12 @@
     .success {
       background-color: #e6f4ea;
       color: #137333;
+      display: block;
+    }
+
+    .error {
+      background-color: #fce8e6;
+      color: #b3261e;
       display: block;
     }
   </style>
@@ -117,6 +153,16 @@
       <input type="number" id="lineWidth" name="lineWidth" min="1" max="10">
     </div>
     
+    <h2>禁用手势的网站</h2>
+    <div class="form-group">
+      <label for="excludedSites">网站列表（每行一个）</label>
+      <p id="excludedSitesHelp" class="help-text">填写域名或粘贴完整网址，例如 example.com。该网站及其子域名将停用鼠标右键手势，保留网站原生右键操作；网址中的路径和端口不影响匹配。删除对应行即可重新启用。</p>
+      <textarea id="excludedSites" name="excludedSites" rows="5" spellcheck="false"
+        placeholder="example.com&#10;https://app.example.org/"
+        aria-describedby="excludedSitesHelp excludedSitesError"></textarea>
+      <p id="excludedSitesError" class="field-error" role="alert" hidden></p>
+    </div>
+
     <h2>手势设置</h2>
     <p>为每个手势动作选择对应的功能：</p>
     
@@ -124,10 +170,11 @@
       <!-- 这里将通过JavaScript动态填充手势设置 -->
     </div>
     
-    <button id="saveButton">保存设置</button>
-    <div id="status" class="status">设置已保存！</div>
+    <button id="saveButton" disabled>保存设置</button>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
   </div>
   
+  <script src="settings.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

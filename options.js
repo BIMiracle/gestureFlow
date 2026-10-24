@@ -41,33 +41,29 @@ const lineWidthInput = document.getElementById('lineWidth');
 const gestureGrid = document.getElementById('gestureGrid');
 const saveButton = document.getElementById('saveButton');
 const statusDiv = document.getElementById('status');
+const excludedSitesInput = document.getElementById('excludedSites');
+const excludedSitesError = document.getElementById('excludedSitesError');
+let currentSettings = GestureFlowSettings.withDefaults();
+let statusTimer = null;
 
 // 加载设置
 function loadSettings() {
   chrome.storage.sync.get('gestureSettings', (data) => {
-    const settings = data.gestureSettings || {
-      lineColor: '#0066FF',
-      lineWidth: 3,
-      gestures: {
-        'up': 'scrollTop',
-        'down': 'scrollBottom',
-        'down-right': 'closeTab',
-        'left': 'back',
-        'right': 'forward',
-        'up-down': 'refresh',
-        'down-up': 'newTab',
-        'left-right': 'rightTab',
-        'right-left': 'leftTab',
-        'down-left': 'reopenTab'
-      }
-    };
+    if (chrome.runtime.lastError) {
+      showStatus('读取设置失败，请刷新页面重试。', 'error');
+      return;
+    }
+    const settings = GestureFlowSettings.withDefaults(data.gestureSettings);
+    currentSettings = settings;
     
     // 设置颜色和线宽
     lineColorInput.value = settings.lineColor;
     lineWidthInput.value = settings.lineWidth;
+    excludedSitesInput.value = settings.excludedSites.join('\n');
     
     // 创建手势设置界面
     createGestureSettings(settings.gestures);
+    saveButton.disabled = false;
   });
 }
 
@@ -116,6 +112,17 @@ function createGestureSettings(gestureSettings) {
 
 // 保存设置
 function saveSettings() {
+  let excludedSites;
+  try {
+    excludedSites = GestureFlowSettings.parseExcludedSites(excludedSitesInput.value);
+  } catch (error) {
+    excludedSitesError.textContent = error.message;
+    excludedSitesError.hidden = false;
+    excludedSitesInput.setAttribute('aria-invalid', 'true');
+    excludedSitesInput.focus();
+    return;
+  }
+
   const gestures = {};
   
   // 收集所有手势设置
@@ -127,23 +134,44 @@ function saveSettings() {
   });
   
   const settings = {
+    ...currentSettings,
     lineColor: lineColorInput.value,
     lineWidth: parseInt(lineWidthInput.value, 10),
-    gestures: gestures
+    gestures: gestures,
+    excludedSites: excludedSites
   };
   
   // 保存到存储
   chrome.storage.sync.set({ gestureSettings: settings }, () => {
-    // 显示保存成功消息
-    statusDiv.className = 'status success';
-    setTimeout(() => {
-      statusDiv.className = 'status';
-    }, 2000);
+    if (chrome.runtime.lastError) {
+      showStatus('保存失败：' + chrome.runtime.lastError.message, 'error');
+      return;
+    }
+    currentSettings = settings;
+    excludedSitesInput.value = excludedSites.join('\n');
+    clearSiteError();
+    showStatus('设置已保存！', 'success');
   });
+}
+
+function showStatus(message, type) {
+  clearTimeout(statusTimer);
+  statusDiv.textContent = message;
+  statusDiv.className = `status ${type}`;
+  if (type === 'success') {
+    statusTimer = setTimeout(() => { statusDiv.className = 'status'; }, 3000);
+  }
+}
+
+function clearSiteError() {
+  excludedSitesError.hidden = true;
+  excludedSitesError.textContent = '';
+  excludedSitesInput.removeAttribute('aria-invalid');
 }
 
 // 事件监听器
 saveButton.addEventListener('click', saveSettings);
+excludedSitesInput.addEventListener('input', clearSiteError);
 
 // 初始化
 document.addEventListener('DOMContentLoaded', loadSettings);

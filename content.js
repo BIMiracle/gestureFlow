@@ -10,32 +10,38 @@ let gestureContext = null;
 let gestureLabel = null;
 let blockContextMenu = false;
 let gestureTimer = null; // 新增：延迟计时器
-let settings = {
-  lineColor: '#0066FF',
-  lineWidth: 3,
-  gestures: {},
-};
+let settings = GestureFlowSettings.withDefaults();
+let settingsLoaded = false;
+let settingsRevision = 0;
+let gesturesEnabled = false;
+let topLevelUrl = window.top === window ? window.location.href : null;
 const GESTURE_DELAY = 100; // 新增：手势激活延迟时间（毫秒）
 const MIN_MOVE_DISTANCE = 15; // 新增：最小移动距离（像素）
 
 
 // 初始化
 function init() {
-  // 从存储中加载设置
-  loadSettings();
+  // 创建手势画布和标签
+  createGestureCanvas();
+  createGestureLabel();
   
   // 监听设置变化
   chrome.storage.onChanged.addListener((changes, namespace) => {
     if (namespace === 'sync' && changes.gestureSettings) {
-      settings = changes.gestureSettings.newValue;
+      settingsRevision++;
+      applySettings(changes.gestureSettings.newValue);
     }
   });
-  
-  // 创建手势画布
-  createGestureCanvas();
-  
-  // 创建手势标签
-  createGestureLabel();
+
+  loadSettings();
+  if (topLevelUrl === null) {
+    chrome.runtime.sendMessage({ action: 'getGesturePageUrl' }, response => {
+      // 读取失败时保留 iframe 的原生右键行为，避免漏掉顶层网站的禁用规则。
+      if (chrome.runtime.lastError || !response || !response.url) return;
+      topLevelUrl = response.url;
+      updateGestureAvailability();
+    });
+  }
   
   // 添加事件监听器
   document.addEventListener('mousedown', handleMouseDown);
@@ -46,11 +52,36 @@ function init() {
 
 // 加载设置
 function loadSettings() {
+  const revision = settingsRevision;
   chrome.storage.sync.get('gestureSettings', (data) => {
-    if (data.gestureSettings) {
-      settings = data.gestureSettings;
-    }
+    if (chrome.runtime.lastError || revision !== settingsRevision) return;
+    applySettings(data.gestureSettings);
   });
+}
+
+function applySettings(stored) {
+  settings = GestureFlowSettings.withDefaults(stored);
+  settingsLoaded = true;
+  updateGestureAvailability();
+}
+
+function updateGestureAvailability() {
+  const pageUrls = [window.location.href, topLevelUrl,
+    ...Array.from(window.location.ancestorOrigins || [])];
+  gesturesEnabled = settingsLoaded && topLevelUrl !== null &&
+    !pageUrls.some(url => GestureFlowSettings.isUrlExcluded(url, settings.excludedSites));
+  if (!gesturesEnabled) cancelGesture();
+}
+
+function cancelGesture() {
+  if (gestureTimer !== null) clearTimeout(gestureTimer);
+  gestureTimer = null;
+  isGestureActive = false;
+  isGestureStarted = false;
+  blockContextMenu = false;
+  gestureStartPoint = null;
+  clearGesture();
+  hideGestureLabel();
 }
 
 // 创建手势画布
@@ -97,6 +128,7 @@ function createGestureLabel() {
 
 // 处理鼠标按下事件
 function handleMouseDown(e) {
+  if (!gesturesEnabled) return;
   // 只响应右键
   if (e.button === 2) {
     isGestureActive = true;
@@ -114,7 +146,7 @@ function handleMouseDown(e) {
     
     // 设置延迟计时器
     gestureTimer = setTimeout(() => {
-      if (isGestureActive && !isGestureStarted) {
+      if (gesturesEnabled && isGestureActive && !isGestureStarted) {
         // 检查是否有足够的移动距离
         const currentPoint = gesturePoints[gesturePoints.length - 1];
         const distance = Math.sqrt(
@@ -145,7 +177,7 @@ function handleMouseDown(e) {
 
 // 处理鼠标移动事件
 function handleMouseMove(e) {
-  if (!isGestureActive) return;
+  if (!gesturesEnabled || !isGestureActive) return;
   
   // 添加新的点
   gesturePoints.push({ x: e.clientX, y: e.clientY });
@@ -193,7 +225,7 @@ function handleMouseMove(e) {
 
 // 处理鼠标释放事件
 function handleMouseUp(e) {
-  if (!isGestureActive || e.button !== 2) return;
+  if (!gesturesEnabled || !isGestureActive || e.button !== 2) return;
   
   // 清除延迟计时器
   if (gestureTimer) {
@@ -222,6 +254,7 @@ function handleMouseUp(e) {
 
 // 处理右键菜单事件
 function handleContextMenu(e) {
+  if (!gesturesEnabled) return;
   // 如果 blockContextMenu 为 true，说明是拖拽手势，阻止右键菜单
   if (blockContextMenu) {
     e.preventDefault();
