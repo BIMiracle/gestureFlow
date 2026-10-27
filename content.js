@@ -240,7 +240,7 @@ function handleMouseUp(e) {
     // 识别手势并执行相应操作
     const gesture = recognizeGesture();
     if (gesture) {
-      executeGesture(gesture);
+      executeGesture(gesture, e);
     }
   }
   
@@ -444,8 +444,25 @@ function getGestureActionName(gesture) {
   return action ? actionMap[action] || action : '';
 }
 
+// 从鼠标所在层级向上查找最近的纵向滚动容器，包含 Shadow DOM 和插槽。
+function getGestureScrollTarget(event) {
+  const pageScroller = document.scrollingElement || document.documentElement || document.body;
+  for (const element of event.composedPath()) {
+    if (element === pageScroller) break;
+    if (element.nodeType !== 1) continue;
+
+    const overflowY = window.getComputedStyle(element).overflowY;
+    if (['auto', 'scroll', 'overlay'].includes(overflowY) &&
+        element.scrollHeight > element.clientHeight) {
+      // 即使已经到达边界，也保持操作当前容器，避免滚动弹窗后的页面。
+      return element;
+    }
+  }
+  return pageScroller;
+}
+
 // 执行手势对应的操作
-function executeGesture(gesture) {
+function executeGesture(gesture, event) {
   // 如果是未识别的手势或取消操作，不执行任何操作
   if (gesture && (gesture.endsWith('-未识别') || gesture === 'cancel')) {
     return;
@@ -456,17 +473,17 @@ function executeGesture(gesture) {
   
   switch (action) {
     case 'scrollUp':
-      window.scrollBy(0, -100);
-      break;
     case 'scrollDown':
-      window.scrollBy(0, 100);
-      break;
     case 'scrollTop':
-      window.scrollTo(0, 0);
+    case 'scrollBottom': {
+      const scrollTarget = getGestureScrollTarget(event);
+      if (action === 'scrollUp' || action === 'scrollDown') {
+        scrollTarget.scrollBy({ top: action === 'scrollUp' ? -100 : 100 });
+      } else {
+        scrollTarget.scrollTo({ top: action === 'scrollTop' ? 0 : scrollTarget.scrollHeight });
+      }
       break;
-    case 'scrollBottom':
-      window.scrollTo(0, document.body.scrollHeight);
-      break;
+    }
     case 'searchText':
       const selectedText = window.getSelection().toString();
       if (selectedText) {
