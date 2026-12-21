@@ -115,4 +115,4 @@ localhost:3000
 
 ## 许可证
 
-MIT
+GestureFlow 的原创代码与文档采用 [MITNC-1.0](LICENSE)。第三方素材沿用各自的许可。
